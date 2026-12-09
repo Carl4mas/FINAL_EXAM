@@ -1,0 +1,359 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Attendance Sheet System</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, sans-serif; }
+        body { background: #f8fafc; padding: 20px; display: flex; flex-direction: column; align-items: center; gap: 20px; }
+        .card { background: white; max-width: 650px; width: 100%; border-radius: 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.05); padding: 20px; border: 1px solid #e2e8f0; }
+        
+        .header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
+        .header h2 { font-size: 1.25rem; color: #0f172a; display: flex; align-items: center; gap: 6px; }
+        .meta { font-size: 0.85rem; color: #64748b; font-weight: 500; }
+        .meta input { border: none; font-weight: bold; color: #2563eb; width: 115px; font-size: 0.85rem; background: transparent; }
+
+        /* Real-time counters */
+        .summary { display: flex; gap: 8px; margin-bottom: 16px; font-size: 0.85rem; font-weight: 600; }
+        .badge { padding: 6px 12px; border-radius: 6px; border: 1px solid #e2e8f0; flex: 1; text-align: center; }
+        .b-t { color: #0f172a; background: #f1f5f9; }
+        .b-p { color: #10b981; background: #f0fdf4; }
+        .b-a { color: #ef4444; background: #fef2f2; }
+        .b-l { color: #f59e0b; background: #fffbeb; }
+
+        table { width: 100%; border-collapse: collapse; text-align: left; font-size: 0.9rem; margin-bottom: 12px; }
+        th, td { padding: 10px 12px; border-bottom: 1px solid #f1f5f9; }
+        th { font-weight: 600; color: #475569; background: #f8fafc; }
+        tr:hover { background: #fafafa; }
+        
+        /* Empty State */
+        .empty-row { text-align: center; padding: 30px; color: #94a3b8; font-style: italic; }
+
+        /* Input / Editable Name */
+        .name-input { width: 100%; border: 1px solid #cbd5e1; padding: 6px 10px; border-radius: 6px; font-size: 0.875rem; font-weight: 500; color: #0f172a; }
+        .name-input:focus { outline: none; border-color: #2563eb; box-shadow: 0 0 0 2px rgba(37,99,235,0.15); }
+
+        .status-group { display: flex; gap: 4px; }
+        .status-group input { display: none; }
+        .status-group label { width: 28px; height: 28px; display: flex; align-items: center; justify-content: center; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 0.75rem; font-weight: bold; color: #64748b; cursor: pointer; user-select: none; }
+        
+        .p-chk:checked + label { background: #10b981; color: white; border-color: #10b981; }
+        .a-chk:checked + label { background: #ef4444; color: white; border-color: #ef4444; }
+        .l-chk:checked + label { background: #f59e0b; color: white; border-color: #f59e0b; }
+        
+        /* Row status colors */
+        tr.present-row { background: #f0fdf4; }
+        tr.absent-row { background: #fef2f2; }
+        tr.late-row { background: #fffbeb; }
+
+        .actions { display: flex; justify-content: space-between; margin-top: 16px; gap: 10px; flex-wrap: wrap; }
+        .btn { padding: 8px 14px; border-radius: 6px; border: 1px solid #cbd5e1; font-size: 0.85rem; font-weight: 600; cursor: pointer; background: white; display: inline-flex; align-items: center; gap: 6px; }
+        .btn-add { background: #2563eb; color: white; border-color: #2563eb; }
+        .btn-add:hover { background: #1d4ed8; }
+        .btn-save { background: #0f172a; color: white; border-color: #0f172a; }
+        .btn-save:hover { background: #1e293b; }
+        .btn-csv { background: #10b981; color: white; border-color: #10b981; }
+        .btn-csv:hover { background: #059669; }
+        .btn-danger { color: #ef4444; border-color: #fca5a5; background: #fff5f5; }
+        .btn-danger:hover { background: #fee2e2; }
+
+        /* Saved Records History Card */
+        .saved-history { display: none; }
+        .saved-history.visible { display: block; }
+        .history-item { display: flex; justify-content: space-between; align-items: center; padding: 10px; border: 1px solid #e2e8f0; border-radius: 6px; margin-top: 8px; font-size: 0.85rem; background: #fafafa; }
+        .history-info { display: flex; flex-direction: column; gap: 2px; }
+        .history-actions { display: flex; gap: 6px; }
+        .btn-sm { padding: 4px 8px; font-size: 0.75rem; border-radius: 4px; }
+        .btn-load { color: #2563eb; border-color: #bfdbfe; background: #eff6ff; }
+        .btn-load:hover { background: #dbeafe; }
+        
+        .toast { display: none; background: #0f172a; color: white; padding: 10px 16px; border-radius: 6px; font-size: 0.85rem; position: fixed; bottom: 20px; animation: fadeIn 0.3s; z-index: 1000; box-shadow: 0 4px 12px rgba(0,0,0,0.15); }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+        /* Print formatting */
+        @media print {
+            body { background: white; padding: 0; }
+            .card { box-shadow: none; border: none; max-width: 100%; padding: 0; }
+            .saved-history, .btn, .btn-add, .actions, .action-col, th:last-child, td:last-child, input[type="date"]::-webkit-calendar-picker-indicator { display: none !important; }
+            .name-input { border: none !important; padding: 0; background: transparent; }
+        }
+    </style>
+</head>
+<body>
+
+<div class="card">
+    <div class="header">
+        <h2><span>✓</span> Attendance Sheet</h2>
+        <span class="meta">Class 10-A • <input type="date" id="dateInput"></span>
+    </div>
+
+    <form id="attendanceForm" onsubmit="event.preventDefault();">
+        <div class="summary">
+            <div class="badge b-t">Total: <span id="t-count">0</span></div>
+            <div class="badge b-p">Present: <span id="p-count">0</span></div>
+            <div class="badge b-a">Absent: <span id="a-count">0</span></div>
+            <div class="badge b-l">Late: <span id="l-count">0</span></div>
+        </div>
+
+        <table>
+            <thead>
+                <tr>
+                    <th style="width: 50px;">Roll</th>
+                    <th>Student Name</th>
+                    <th style="width: 110px;">Status</th>
+                    <th style="width: 50px;" class="action-col">Action</th>
+                </tr>
+            </thead>
+            <tbody id="studentTableBody">
+                <!-- Rows added dynamically here -->
+            </tbody>
+        </table>
+
+        <button type="button" class="btn btn-add" onclick="addNewStudent()">+ Add Student</button>
+
+        <div class="actions">
+            <button type="button" class="btn btn-danger" onclick="clearCurrentSheet()">Clear All</button>
+            <div style="display:flex; gap:8px;">
+                <button type="button" class="btn" onclick="window.print()">🖨️ Print / PDF</button>
+                <button type="button" class="btn btn-csv" onclick="downloadCSV()">📥 Excel / CSV</button>
+                <button type="button" class="btn btn-save" onclick="saveAttendance()">💾 Save Record</button>
+            </div>
+        </div>
+    </form>
+</div>
+
+<!-- Saved History -->
+<div class="card saved-history" id="historyCard">
+    <div class="header" style="margin-bottom: 8px;">
+        <h3 style="font-size: 1rem; color: #1e293b;">Saved Records History</h3>
+        <button class="btn btn-sm btn-danger" onclick="clearAllHistory()">Clear History</button>
+    </div>
+    <div id="historyList"></div>
+</div>
+
+<div class="toast" id="toast">Saved successfully!</div>
+
+<script>
+    document.getElementById('dateInput').valueAsDate = new Date();
+    
+    // Start completely empty
+    let currentStudents = JSON.parse(localStorage.getItem('user_attendance_sheet')) || [];
+
+    function renderStudents() {
+        const tbody = document.getElementById('studentTableBody');
+        tbody.innerHTML = '';
+
+        if (currentStudents.length === 0) {
+            tbody.innerHTML = `<tr><td colspan="4" class="empty-row">No students added yet. Click "+ Add Student" below to start.</td></tr>`;
+            updateCounts();
+            return;
+        }
+
+        currentStudents.forEach((student, index) => {
+            const rowClass = student.status === 'P' ? 'present-row' : (student.status === 'A' ? 'absent-row' : 'late-row');
+            tbody.innerHTML += `
+                <tr class="${rowClass}" data-index="${index}">
+                    <td>${student.id}</td>
+                    <td>
+                        <input type="text" class="name-input" value="${student.name}" placeholder="Type student name..." oninput="updateName(${index}, this.value)">
+                    </td>
+                    <td>
+                        <div class="status-group">
+                            <input type="radio" id="s${index}-p" name="s${index}" class="p-chk" ${student.status === 'P' ? 'checked' : ''} onchange="updateStatus(${index}, 'P')">
+                            <label for="s${index}-p">P</label>
+                            <input type="radio" id="s${index}-a" name="s${index}" class="a-chk" ${student.status === 'A' ? 'checked' : ''} onchange="updateStatus(${index}, 'A')">
+                            <label for="s${index}-a">A</label>
+                            <input type="radio" id="s${index}-l" name="s${index}" class="l-chk" ${student.status === 'L' ? 'checked' : ''} onchange="updateStatus(${index}, 'L')">
+                            <label for="s${index}-l">L</label>
+                        </div>
+                    </td>
+                    <td class="action-col">
+                        <button type="button" class="btn btn-sm btn-danger" onclick="removeStudent(${index})">✕</button>
+                    </td>
+                </tr>
+            `;
+        });
+        updateCounts();
+    }
+
+    function addNewStudent() {
+        const nextRoll = String(currentStudents.length + 1).padStart(2, '0');
+        currentStudents.push({ id: nextRoll, name: "", status: "P" });
+        renderStudents();
+        saveCurrentState();
+        // Focus on the newly added input
+        setTimeout(() => {
+            const inputs = document.querySelectorAll('.name-input');
+            if (inputs.length > 0) inputs[inputs.length - 1].focus();
+        }, 50);
+    }
+
+    function removeStudent(index) {
+        currentStudents.splice(index, 1);
+        // Re-index remaining roll numbers
+        currentStudents.forEach((s, idx) => {
+            s.id = String(idx + 1).padStart(2, '0');
+        });
+        renderStudents();
+        saveCurrentState();
+    }
+
+    function updateName(index, newName) {
+        currentStudents[index].name = newName;
+        saveCurrentState();
+    }
+
+    function updateStatus(index, status) {
+        currentStudents[index].status = status;
+        const row = document.querySelector(`tr[data-index="${index}"]`);
+        if (row) {
+            row.className = status === 'P' ? 'present-row' : (status === 'A' ? 'absent-row' : 'late-row');
+        }
+        updateCounts();
+        saveCurrentState();
+    }
+
+    function updateCounts() {
+        const total = currentStudents.length;
+        const p = currentStudents.filter(s => s.status === 'P').length;
+        const a = currentStudents.filter(s => s.status === 'A').length;
+        const l = currentStudents.filter(s => s.status === 'L').length;
+        document.getElementById('t-count').innerText = total;
+        document.getElementById('p-count').innerText = p;
+        document.getElementById('a-count').innerText = a;
+        document.getElementById('l-count').innerText = l;
+    }
+
+    function saveCurrentState() {
+        localStorage.setItem('user_attendance_sheet', JSON.stringify(currentStudents));
+    }
+
+    function clearCurrentSheet() {
+        if (confirm("Are you sure you want to clear the entire list?")) {
+            currentStudents = [];
+            renderStudents();
+            saveCurrentState();
+        }
+    }
+
+    // Save Record to History
+    function saveAttendance() {
+        if (currentStudents.length === 0) {
+            alert("Please add at least one student before saving.");
+            return;
+        }
+        const date = document.getElementById('dateInput').value;
+        const records = JSON.parse(localStorage.getItem('user_attendance_history')) || [];
+        
+        const record = {
+            id: Date.now(),
+            date: date,
+            total: currentStudents.length,
+            p: currentStudents.filter(s => s.status === 'P').length,
+            a: currentStudents.filter(s => s.status === 'A').length,
+            l: currentStudents.filter(s => s.status === 'L').length,
+            students: JSON.parse(JSON.stringify(currentStudents))
+        };
+
+        records.push(record);
+        localStorage.setItem('user_attendance_history', JSON.stringify(records));
+        showToast(`Record saved for ${date}!`);
+        loadHistory();
+    }
+
+    // Download to Desktop as CSV
+    function downloadCSV() {
+        if (currentStudents.length === 0) {
+            alert("No student data available to download.");
+            return;
+        }
+        const date = document.getElementById('dateInput').value;
+        let csvContent = "data:text/csv;charset=utf-8,";
+        csvContent += `Attendance Report - Class 10-A - Date: ${date}\n\n`;
+        csvContent += "Roll #,Student Name,Status\n";
+
+        currentStudents.forEach(s => {
+            const statusFull = s.status === 'P' ? 'Present' : (s.status === 'A' ? 'Absent' : 'Late');
+            csvContent += `"${s.id}","${s.name || 'Unnamed'}","${statusFull}"\n`;
+        });
+
+        const encodedUri = encodeURI(csvContent);
+        const link = document.createElement("a");
+        link.setAttribute("href", encodedUri);
+        link.setAttribute("download", `Attendance_10A_${date}.csv`);
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        showToast("Downloaded CSV to Desktop!");
+    }
+
+    // History Records Management
+    function loadHistory() {
+        const records = JSON.parse(localStorage.getItem('user_attendance_history')) || [];
+        const historyCard = document.getElementById('historyCard');
+        const historyList = document.getElementById('historyList');
+
+        if (records.length === 0) {
+            historyCard.classList.remove('visible');
+            return;
+        }
+
+        historyCard.classList.add('visible');
+        historyList.innerHTML = '';
+
+        records.forEach((record, idx) => {
+            historyList.innerHTML += `
+                <div class="history-item">
+                    <div class="history-info">
+                        <strong>Date: ${record.date}</strong>
+                        <span style="color: #64748b;">Total: ${record.total} | Present: ${record.p} | Absent: ${record.a} | Late: ${record.l}</span>
+                    </div>
+                    <div class="history-actions">
+                        <button class="btn btn-sm btn-load" onclick="loadSavedRecord(${idx})">Load</button>
+                        <button class="btn btn-sm btn-danger" onclick="deleteRecord(${idx})">Delete</button>
+                    </div>
+                </div>
+            `;
+        });
+    }
+
+    function loadSavedRecord(idx) {
+        const records = JSON.parse(localStorage.getItem('user_attendance_history')) || [];
+        if (records[idx]) {
+            currentStudents = records[idx].students;
+            document.getElementById('dateInput').value = records[idx].date;
+            renderStudents();
+            saveCurrentState();
+            showToast(`Loaded record for ${records[idx].date}`);
+        }
+    }
+
+    function deleteRecord(idx) {
+        let records = JSON.parse(localStorage.getItem('user_attendance_history')) || [];
+        records.splice(idx, 1);
+        localStorage.setItem('user_attendance_history', JSON.stringify(records));
+        loadHistory();
+    }
+
+    function clearAllHistory() {
+        if (confirm("Delete all saved records from history?")) {
+            localStorage.removeItem('user_attendance_history');
+            loadHistory();
+        }
+    }
+
+    function showToast(msg) {
+        const toast = document.getElementById('toast');
+        toast.innerText = msg;
+        toast.style.display = 'block';
+        setTimeout(() => toast.style.display = 'none', 2500);
+    }
+
+    // Initial render
+    renderStudents();
+    loadHistory();
+</script>
+
+</body>
+</html>
